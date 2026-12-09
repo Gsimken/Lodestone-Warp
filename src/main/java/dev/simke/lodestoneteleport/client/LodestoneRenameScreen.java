@@ -132,7 +132,7 @@ public final class LodestoneRenameScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		this.extractTransparentBackground(graphics);
 		int left = (this.width - PANEL_WIDTH) / 2;
 		int top = top();
@@ -142,7 +142,7 @@ public final class LodestoneRenameScreen extends Screen {
 		graphics.text(this.font, LodestoneText.text("edit.body", "Change this lodestone name, visibility, or registration."), left, top + 14, 0xFFA8A8A8);
 		graphics.text(this.font, LodestoneText.text("visibility.current", "Visibility: %s", visibilityName(this.pendingVisibility)), left, top + 30, 0xFFFFD37A);
 		graphics.text(this.font, LodestoneText.text("input.name", "Name"), left, top + 47, 0xFF8DEEFF);
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	private Component visibilityName(String value) {

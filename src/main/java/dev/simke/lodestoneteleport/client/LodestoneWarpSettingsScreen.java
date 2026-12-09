@@ -87,7 +87,9 @@ public final class LodestoneWarpSettingsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		this.extractTransparentBackground(graphics);
 		int left = (this.width - PANEL_WIDTH) / 2;
 		int top = top();
@@ -114,7 +116,7 @@ public final class LodestoneWarpSettingsScreen extends Screen {
 			}
 			graphics.setTooltipForNextFrame(this.font, LodestoneText.text("client.tooltip.drag_column", "Drop on another enabled column to reorder."), mouseX, mouseY);
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	@Override

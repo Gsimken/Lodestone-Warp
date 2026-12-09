@@ -122,7 +122,9 @@ public final class LodestoneConfigScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		this.extractTransparentBackground(graphics);
 		int left = MARGIN;
 		int right = this.width - MARGIN;
@@ -148,7 +150,7 @@ public final class LodestoneConfigScreen extends Screen {
 		if (!this.status.getString().isBlank()) {
 			graphics.centeredText(this.font, this.status, this.width / 2, this.height - 48, 0xFFFFD37A);
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	@Override

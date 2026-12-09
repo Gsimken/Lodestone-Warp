@@ -4,7 +4,6 @@ import dev.simke.lodestoneteleport.client.LodestoneConfigScreen;
 import dev.simke.lodestoneteleport.client.LodestoneRenameScreen;
 import dev.simke.lodestoneteleport.client.LodestoneWarpScreen;
 import dev.simke.lodestoneteleport.client.LodestoneWarpSettingsScreen;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -23,14 +22,14 @@ public abstract class GuiMixin {
 		method = "extractRenderState",
 		at = @At(
 			value = "INVOKE",
-			target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V"
+			target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"
 		)
 	)
-	private void lodestoneTeleport$extractScreenAboveDebug(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, DeltaTracker deltaTracker, boolean renderHud, boolean renderScreens) {
+	private void lodestoneTeleport$extractScreenAboveDebug(Screen screen, GuiGraphicsExtractor graphics) {
 		if (isLodestoneScreen(screen)) {
 			((Gui) (Object) this).hud.extractDebugOverlay(graphics);
 		}
-		screen.extractRenderStateWithTooltipAndSubtitles(graphics, mouseX, mouseY, partialTick);
+		screen.extractRenderStateWithTooltipAndSubtitles(graphics);
 	}
 
 	@Redirect(

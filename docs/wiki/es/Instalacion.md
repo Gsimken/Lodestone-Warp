@@ -2,14 +2,14 @@
 
 [English](../Installation.md) | [Español](Instalacion.md)
 
-**Última actualización:** 2026-07-13
+**Última actualización:** 2026-12-08
 
 ## Requisitos del Servidor
 
-- Minecraft `26.3`
+- Minecraft `26.4`
 - Java `25+`
-- Fabric Loader `0.19.5+`
-- Fabric API
+- Fabric Loader `0.20.1+`
+- Fabric API para Minecraft 26.4
 
 ## Opcional
 

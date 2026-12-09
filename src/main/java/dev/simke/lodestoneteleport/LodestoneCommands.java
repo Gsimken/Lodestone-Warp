@@ -1,18 +1,20 @@
 package dev.simke.lodestoneteleport;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.BooleanArgument;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.MessageArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -32,6 +34,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 
 public final class LodestoneCommands {
 	private LodestoneCommands() {
@@ -70,84 +73,91 @@ public final class LodestoneCommands {
 		return dispatcher.getRoot().getChild(commandName) == null;
 	}
 
+	private static Predicate<CommandSourceStack> commandPermission(Predicate<CommandSourceStack> permission) {
+		return PermissionPredicates.custom(context -> {
+			CommandSourceStack source = context.get(PermissionContext.COMMAND_SOURCE_STACK);
+			return source != null && permission.test(source);
+		}, false);
+	}
+
 	private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> root(String command) {
 		return Commands.literal(command)
 				.executes(context -> openDefault(context.getSource()))
 				.then(Commands.literal("tp")
-					.requires(LodestonePermissions::canUse)
-					.then(Commands.argument("destination", StringArgumentType.greedyString())
-						.executes(context -> teleport(context.getSource(), StringArgumentType.getString(context, "destination")))))
+					.requires(commandPermission(LodestonePermissions::canUse))
+					.then(Commands.argument("destination", StringArgument.greedyString())
+						.executes(context -> teleport(context.getSource(), context.getArgument("destination", String.class)))))
 				.then(Commands.literal("edit")
-					.requires(LodestonePermissions::canUse)
-					.then(Commands.argument("id", StringArgumentType.word())
-						.executes(context -> edit(context.getSource(), StringArgumentType.getString(context, "id")))))
+					.requires(commandPermission(LodestonePermissions::canUse))
+					.then(Commands.argument("id", StringArgument.word())
+						.executes(context -> edit(context.getSource(), context.getArgument("id", String.class)))))
 				.then(Commands.literal("rename")
-					.requires(LodestonePermissions::canUse)
-					.then(Commands.argument("id", StringArgumentType.word())
+					.requires(commandPermission(LodestonePermissions::canUse))
+					.then(Commands.argument("id", StringArgument.word())
 						.then(Commands.argument("name", MessageArgument.message())
-							.executes(context -> rename(context.getSource(), StringArgumentType.getString(context, "id"), MessageArgument.getMessage(context, "name").getString())))))
+							.executes(context -> rename(context.getSource(), context.getArgument("id", String.class), MessageArgument.getMessage(context, "name").getString())))))
 				.then(Commands.literal("remove")
-					.requires(LodestonePermissions::canUse)
-					.then(Commands.argument("id", StringArgumentType.word())
-						.executes(context -> remove(context.getSource(), StringArgumentType.getString(context, "id")))))
+					.requires(commandPermission(LodestonePermissions::canUse))
+					.then(Commands.argument("id", StringArgument.word())
+						.executes(context -> remove(context.getSource(), context.getArgument("id", String.class)))))
 				.then(Commands.literal("unlink")
-					.requires(LodestonePermissions::canUse)
-					.then(Commands.argument("id", StringArgumentType.word())
-						.executes(context -> remove(context.getSource(), StringArgumentType.getString(context, "id")))))
+					.requires(commandPermission(LodestonePermissions::canUse))
+					.then(Commands.argument("id", StringArgument.word())
+						.executes(context -> remove(context.getSource(), context.getArgument("id", String.class)))))
 				.then(Commands.literal("visibility")
-					.requires(LodestonePermissions::canUse)
-					.then(Commands.argument("id", StringArgumentType.word())
-						.suggests(LodestoneCommands::suggestLodestoneIds)
-						.then(Commands.argument("visibility", StringArgumentType.word())
-							.suggests(LodestoneCommands::suggestVisibility)
-							.executes(context -> setVisibility(context.getSource(), StringArgumentType.getString(context, "id"), StringArgumentType.getString(context, "visibility"))))))
+					.requires(commandPermission(LodestonePermissions::canUse))
+					.then(Commands.argument("id", StringArgument.word())
+						.suggests(SuggestionProviders.serverOnly((server, context, builder) -> suggestLodestoneIds(server.overworld(), builder)))
+						.then(Commands.argument("visibility", StringArgument.word())
+							.suggests(SuggestionProviders.serverOnly((server, context, builder) -> suggestVisibility(builder)))
+							.executes(context -> setVisibility(context.getSource(), context.getArgument("id", String.class), context.getArgument("visibility", String.class))))))
 				.then(Commands.literal("global")
-					.requires(LodestonePermissions::canSetGlobal)
-					.then(Commands.argument("id", StringArgumentType.word())
-						.suggests(LodestoneCommands::suggestLodestoneIds)
-						.then(Commands.argument("enabled", BoolArgumentType.bool())
-							.executes(context -> setGlobal(context.getSource(), StringArgumentType.getString(context, "id"), BoolArgumentType.getBool(context, "enabled"))))))
+					.requires(commandPermission(LodestonePermissions::canSetGlobal))
+					.then(Commands.argument("id", StringArgument.word())
+						.suggests(SuggestionProviders.serverOnly((server, context, builder) -> suggestLodestoneIds(server.overworld(), builder)))
+						.then(Commands.argument("enabled", BooleanArgument.bool())
+							.executes(context -> setGlobal(context.getSource(), context.getArgument("id", String.class), BooleanArgument.getBool(context, "enabled"))))))
 				.then(Commands.literal("discover")
-					.requires(LodestonePermissions::canAdmin)
+					.requires(commandPermission(LodestonePermissions::canAdmin))
 					.then(Commands.literal("grant")
 						.then(Commands.argument("player", EntityArgument.player())
-							.then(Commands.argument("id", StringArgumentType.word())
-								.suggests(LodestoneCommands::suggestLodestoneIdsOrAll)
-								.executes(context -> grantDiscovery(context.getSource(), EntityArgument.getPlayer(context, "player"), StringArgumentType.getString(context, "id"), false))
+							.then(Commands.argument("id", StringArgument.word())
+								.suggests(SuggestionProviders.serverOnly((server, context, builder) -> suggestLodestoneIdsOrAll(server.overworld(), builder)))
+								.executes(context -> grantDiscovery(context.getSource(), EntityArgument.getPlayer(context, "player"), context.getArgument("id", String.class), false))
 								.then(Commands.literal("add_private=true")
-									.executes(context -> grantDiscovery(context.getSource(), EntityArgument.getPlayer(context, "player"), StringArgumentType.getString(context, "id"), true))))))
+									.executes(context -> grantDiscovery(context.getSource(), EntityArgument.getPlayer(context, "player"), context.getArgument("id", String.class), true))))))
 					.then(Commands.literal("revoke")
 						.then(Commands.argument("player", EntityArgument.player())
-							.then(Commands.argument("id", StringArgumentType.word())
-								.suggests(LodestoneCommands::suggestLodestoneIdsOrAll)
-								.executes(context -> revokeDiscovery(context.getSource(), EntityArgument.getPlayer(context, "player"), StringArgumentType.getString(context, "id"))))))
+							.then(Commands.argument("id", StringArgument.word())
+								.suggests(SuggestionProviders.serverOnly((server, context, builder) -> suggestLodestoneIdsOrAll(server.overworld(), builder)))
+								.executes(context -> revokeDiscovery(context.getSource(), EntityArgument.getPlayer(context, "player"), context.getArgument("id", String.class))))))
 					.then(Commands.literal("list")
 						.then(Commands.argument("player", EntityArgument.player())
 							.executes(context -> listDiscoveries(context.getSource(), EntityArgument.getPlayer(context, "player")))))
 					.then(Commands.literal("who")
-						.then(Commands.argument("id", StringArgumentType.word())
-							.suggests(LodestoneCommands::suggestLodestoneIds)
-							.executes(context -> listDiscoverers(context.getSource(), StringArgumentType.getString(context, "id"))))))
+						.then(Commands.argument("id", StringArgument.word())
+							.suggests(SuggestionProviders.serverOnly((server, context, builder) -> suggestLodestoneIds(server.overworld(), builder)))
+							.executes(context -> listDiscoverers(context.getSource(), context.getArgument("id", String.class))))))
 				.then(Commands.literal("list")
-					.requires(LodestonePermissions::canAdmin)
+					.requires(commandPermission(LodestonePermissions::canAdmin))
 					.executes(context -> list(context.getSource())))
 				.then(Commands.literal("reload")
-					.requires(LodestonePermissions::canConfig)
+					.requires(commandPermission(LodestonePermissions::canConfig))
 					.executes(context -> reloadConfig(context.getSource())))
 				.then(Commands.literal("config")
-					.requires(LodestonePermissions::canConfig)
+					.requires(commandPermission(LodestonePermissions::canConfig))
 					.executes(context -> openConfig(context.getSource()))
 					.then(Commands.literal("list")
 						.executes(context -> listConfig(context.getSource())))
 					.then(Commands.literal("get")
-						.then(Commands.argument("key", StringArgumentType.word())
-							.suggests(LodestoneCommands::suggestConfigKeys)
-							.executes(context -> getConfig(context.getSource(), StringArgumentType.getString(context, "key")))))
+						.then(Commands.argument("key", StringArgument.word())
+							.suggests(SuggestionProviders.serverOnly((server, context, builder) -> suggestConfigKeys(builder)))
+							.executes(context -> getConfig(context.getSource(), context.getArgument("key", String.class)))))
 					.then(Commands.literal("set")
-						.then(Commands.argument("key", StringArgumentType.word())
-							.suggests(LodestoneCommands::suggestConfigKeys)
-							.then(Commands.argument("value", StringArgumentType.greedyString())
-								.executes(context -> setConfig(context.getSource(), StringArgumentType.getString(context, "key"), StringArgumentType.getString(context, "value")))))));
+						.then(Commands.argument("key", StringArgument.word())
+							.suggests(SuggestionProviders.serverOnly((server, context, builder) -> suggestConfigKeys(builder)))
+							.then(Commands.argument("value", StringArgument.greedyString())
+								.executes(context -> setConfig(context.getSource(), context.getArgument("key", String.class), context.getArgument("value", String.class)))))));
 	}
 
 	private static int openDefault(CommandSourceStack source) {
@@ -624,7 +634,7 @@ public final class LodestoneCommands {
 		return entry;
 	}
 
-	private static CompletableFuture<Suggestions> suggestConfigKeys(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+	private static CompletableFuture<Suggestions> suggestConfigKeys(SuggestionsBuilder builder) {
 		String remaining = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
 		for (LodestoneConfigOptions.Option option : LodestoneConfigOptions.all()) {
 			if (option.id().startsWith(remaining)) {
@@ -634,9 +644,9 @@ public final class LodestoneCommands {
 		return builder.buildFuture();
 	}
 
-	private static CompletableFuture<Suggestions> suggestLodestoneIds(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+	private static CompletableFuture<Suggestions> suggestLodestoneIds(ServerLevel level, SuggestionsBuilder builder) {
 		String remaining = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
-		for (LodestoneLocation location : LodestoneSavedData.from(context.getSource().getLevel()).all()) {
+		for (LodestoneLocation location : LodestoneSavedData.from(level).all()) {
 			if (location.id().startsWith(remaining)) {
 				builder.suggest(location.id());
 			}
@@ -644,15 +654,15 @@ public final class LodestoneCommands {
 		return builder.buildFuture();
 	}
 
-	private static CompletableFuture<Suggestions> suggestLodestoneIdsOrAll(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+	private static CompletableFuture<Suggestions> suggestLodestoneIdsOrAll(ServerLevel level, SuggestionsBuilder builder) {
 		String remaining = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
 		if ("all".startsWith(remaining)) {
 			builder.suggest("all");
 		}
-		return suggestLodestoneIds(context, builder);
+		return suggestLodestoneIds(level, builder);
 	}
 
-	private static CompletableFuture<Suggestions> suggestVisibility(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+	private static CompletableFuture<Suggestions> suggestVisibility(SuggestionsBuilder builder) {
 		String remaining = builder.getRemaining().toLowerCase(java.util.Locale.ROOT);
 		for (LodestoneVisibility visibility : LodestoneVisibility.values()) {
 			if (visibility.id().startsWith(remaining)) {

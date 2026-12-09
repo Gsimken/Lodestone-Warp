@@ -8,12 +8,12 @@ import dev.simke.lodestoneteleport.network.LodestoneActionPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -168,7 +168,7 @@ public final class LodestoneWarpScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		this.extractTransparentBackground(graphics);
 		int left = panelLeft();
 		int top = panelTop();
@@ -183,7 +183,7 @@ public final class LodestoneWarpScreen extends Screen {
 		if (this.viewingAll) {
 			graphics.text(this.font, LodestoneText.text("client.viewing_all", "Admin view: showing all lodestones"), left + panelWidth - 226, top + 80, 0xFFFF5555);
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 		this.tableScrollX = clamp(this.tableScrollX, 0, tableMaxScroll());
 		drawFixedTableHeader(graphics, top + 128);
 		graphics.enableScissor(dataLeft(), top + 122, dataRight(), tableRowsBottom() + 4);
@@ -192,6 +192,8 @@ public final class LodestoneWarpScreen extends Screen {
 		graphics.disableScissor();
 		drawTableScrollBar(graphics);
 		graphics.text(this.font, "\u21f2", left + panelWidth - HANDLE_SIZE + 2, top + panelHeight - HANDLE_SIZE + 1, 0xFF8DEEFF);
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
 		if (inDragArea(mouseX, mouseY)) {
 			graphics.setTooltipForNextFrame(this.font, LodestoneText.text("client.tooltip.move", "Drag here to move this window."), mouseX, mouseY);
 		} else if (inResizeHandle(mouseX, mouseY)) {
@@ -407,7 +409,7 @@ public final class LodestoneWarpScreen extends Screen {
 			return;
 		}
 		if (destination.usesXpLevels()) {
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EXPERIENCE_ORB_SPRITE, x, y, 16, 16);
+			graphics.blitSprite(GuiPipeline.TEXTURED, EXPERIENCE_ORB_SPRITE, x, y, 16, 16);
 		} else {
 			graphics.item(destination.costStack(), x, y);
 		}
